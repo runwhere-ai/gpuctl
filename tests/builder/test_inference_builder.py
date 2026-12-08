@@ -205,3 +205,27 @@ class TestParseDuration:
         assert parse_duration_seconds("1h") == 3600
         with pytest.raises(ValueError):
             parse_duration_seconds("ten-minutes")
+
+
+def _job(**overrides) -> InferenceJob:
+    kwargs = dict(
+        job=JobMetadata(name="w", priority="medium"),
+        environment=EnvironmentConfig(image="example/worker:1"),
+        resources=ResourceRequest(pool="default", cpu=4, memory="8Gi"),
+        service=ServiceConfig(port=8080),
+    )
+    kwargs.update(overrides)
+    return InferenceJob(**kwargs)
+
+
+class TestCpuQuantity:
+    def test_cpu_quantity_is_always_a_string(self):
+        """YAML/JSON 里 cpu 常写成整数(cpu: 4)。kubernetes 客户端 37 用 pydantic 严格校验
+        V1ResourceRequirements,传 int 会直接 ValidationError,整次部署变成 500。"""
+        for cpu in (4, "4", "500m"):
+            deployment = InferenceBuilder.build_deployment(
+                _job(resources=ResourceRequest(pool="default", cpu=cpu, memory="8Gi"))
+            )
+            resources = deployment.spec.template.spec.containers[0].resources
+            assert resources.requests["cpu"] == str(cpu)
+            assert resources.limits["cpu"] == str(cpu)

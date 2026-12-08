@@ -258,12 +258,15 @@ class BaseBuilder:
     @staticmethod
     def build_container_spec(env_config, resources: ResourceRequest, workdirs: List[Dict[str, str]] = None) -> client.V1Container:
         """Build container spec"""
+        # CPU 数量在 YAML/JSON 里常写成整数(cpu: 4)。kubernetes 客户端 37 用 pydantic
+        # 严格校验 V1ResourceRequirements,传 int 会直接 ValidationError(整次部署 500;36.0.3 还不校验)。统一转成字符串。
+        cpu = str(resources.cpu)
         requests = {
-            "cpu": resources.cpu,
+            "cpu": cpu,
             "memory": resources.memory
         }
         limits = {
-            "cpu": resources.cpu,
+            "cpu": cpu,
             "memory": resources.memory
         }
         
